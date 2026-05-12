@@ -1,0 +1,48 @@
+name: Welcome New Enrollment PR
+
+on:
+  pull_request:
+    types: [opened]
+    paths:
+      - registry.md
+
+jobs:
+  welcome:
+    name: Post welcome message
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Post welcome comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const author = context.payload.pull_request.user.login;
+
+            const body = `
+            👋 **Thanks for enrolling in the Developer Endorsement Coalition, @${author}!**
+
+            Here's what happens next:
+
+            1. **Automated check** — a bot will validate your \`registry.md\` row format momentarily. If anything is malformed, it will tell you exactly what to fix.
+            2. **Human review** — a maintainer will read your PR description and verify your authorization to enroll this company. This usually takes 1–3 business days.
+            3. **Merge** — once approved, your company will appear in the live registry. That's it. You're in.
+
+            **Common reasons PRs get closed:**
+            - Missing or blank fields in the registry table row
+            - GitHub account appears to be a throwaway (very new, no activity)
+            - PR description doesn't confirm authorization
+            - The company website doesn't resolve
+
+            If you have questions, leave a comment here. Don't open a separate issue.
+
+            _— DEC automation_
+            `;
+
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body.trim()
+            });

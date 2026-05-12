@@ -1,0 +1,58 @@
+name: Guard Non-Registry Changes
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  check-files:
+    name: Ensure PR only touches registry.md
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      contents: read
+
+    steps:
+      - name: Get changed files
+        id: changed
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const files = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+
+            const changed = files.data.map(f => f.filename);
+            const allowed = ['registry.md'];
+            const violations = changed.filter(f => !allowed.includes(f));
+
+            core.setOutput('violations', violations.join('\n'));
+            core.setOutput('has_violations', violations.length > 0 ? 'true' : 'false');
+
+      - name: Fail and comment on unexpected file changes
+        if: steps.changed.outputs.has_violations == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const violations = `${{ steps.changed.outputs.violations }}`;
+
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `## ❌ Unexpected files changed
+
+            Community PRs may only modify \`registry.md\`. This PR also touches:
+
+            \`\`\`
+            ${violations}
+            \`\`\`
+
+            If you intended to propose a change to the coalition documentation, please open an **Issue** instead and describe what you'd like to change. Maintainers handle content changes directly.
+
+            _— DEC automation_`
+            });
+
+            core.setFailed('PR modifies files outside registry.md');
